@@ -2,7 +2,7 @@ const { supabaseAdmin } = require("../_lib/supabase-admin");
 const { currentCommitEnergy } = require("../_lib/energy");
 
 const COFFEE_DECAY_HOURS = 48; // o empurrão de cada café decai em 48h
-const COFFEE_BOOST_PERCENT_PER_REAL = 1; // cada R$1 pago = até +3% de energia (no momento do pagamento)
+const COFFEE_BOOST_PERCENT_PER_REAL = 1; // cada R$1 pago = até +1% de energia (no momento do pagamento)
 
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
@@ -22,11 +22,12 @@ module.exports = async (req, res) => {
     const commitEnergy = currentCommitEnergy(statusRow);
 
     const since = new Date(Date.now() - COFFEE_DECAY_HOURS * 3600000).toISOString();
-    const { data: payments } = await supabaseAdmin
+    const { data: payments, error: paymentsError } = await supabaseAdmin
       .from("coffee_payments")
       .select("amount_cents, created_at")
       .eq("status", "approved")
       .gte("created_at", since);
+    if (paymentsError) throw paymentsError;
 
     const now = Date.now();
     let coffeeBoost = 0;
@@ -44,6 +45,7 @@ module.exports = async (req, res) => {
       recentCoffees: (payments || []).length,
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("[energy/stats] Falha ao consultar a energia:", err.code || "", err.message);
+    return res.status(500).json({ error: "Não foi possível consultar o nível de energia." });
   }
 };

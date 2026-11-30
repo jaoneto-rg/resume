@@ -109,7 +109,7 @@
   }
 
   function energyPercent(stats) {
-    return Math.max(0, Math.min(100, Math.round(stats.energy || 0)));
+    return Math.max(0, Math.min(100, Math.round(stats.energy)));
   }
 
   function renderCafeCopy() {
@@ -161,7 +161,7 @@
     const fillEl = document.getElementById("energyBarFill");
     const percentEl = document.getElementById("energyPercent");
     if (fillEl) fillEl.style.width = "0%";
-    if (percentEl) percentEl.textContent = "0%";
+    if (percentEl) percentEl.textContent = "—";
   }
 
   function animateEnergyTo(targetEnergy, onComplete) {
@@ -243,15 +243,20 @@
     try {
       const res = await fetch("/api/energy/stats");
       if (!res.ok) {
-        throw new Error("Não foi possível carregar os dados de energia.");
+        throw new Error(`A API de energia retornou HTTP ${res.status}.`);
       }
       const data = await res.json();
+      if (!Number.isFinite(data?.energy)) {
+        throw new Error("A API retornou um nível de energia inválido.");
+      }
       cachedEnergy = data;
       lastFetchTime = Date.now();
       animateEnergyTo(energyPercent(data));
     } catch (err) {
       console.warn("[cafe] Erro ao carregar energia:", err.message);
+      cachedEnergy = null;
       energyUnavailable = true;
+      resetEnergyDisplay();
     } finally {
       isFetchingEnergy = false;
       renderCafeCopy();
